@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VISION-AI // Command Core v2</title>
+  <style>
+    :root {
+      --bg: #050911;
+      --panel: rgba(11, 20, 36, 0.88);
+      --border: rgba(56, 189, 248, 0.25);
+      --cyan: #38bdf8;
+      --blue: #2563eb;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+
+    body {
+      background: radial-gradient(circle at 50% 15%, #0c1d38 0%, var(--bg) 70%);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 265px 1fr 330px;
+      overflow: hidden;
+    }
+
+    .sidebar, .right-panel {
+      background: var(--panel);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+    }
+    .sidebar { border-right: 1px solid var(--border); }
+    .right-panel { border-left: 1px solid var(--border); }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+    }
+    .brand h1 { font-size: 1rem; letter-spacing: 2px; color: var(--cyan); }
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    button {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: 0.18s;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.25); border-color: var(--cyan); }
+    button.active { background: var(--blue); border-color: var(--cyan); color: #fff; }
+    button.danger { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.5); }
+
+    .session-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; }
+    .session-item {
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-item:hover, .session-item.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.14); }
+
+    .center { display: flex; flex-direction: column; height: 100vh; }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .modes { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    .core-zone {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.12);
+    }
+
+    .jarvis-orb {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.7) 0%, rgba(37, 99, 235, 0.22) 55%, transparent 72%);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+      animation: pulseIdle 3s infinite ease-in-out;
+      position: relative;
+    }
+    .jarvis-orb::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1px dashed rgba(125, 211, 252, 0.75);
+      animation: spinSlow 9s linear infinite;
+    }
+    .jarvis-orb.listening { border-color: var(--emerald); box-shadow: 0 0 30px rgba(16, 185, 129, 0.8); animation: pulseFast 0.9s infinite ease-in-out; }
+    .jarvis-orb.thinking { border-color: var(--amber); box-shadow: 0 0 30px rgba(245, 158, 11, 0.8); animation: pulseFast 0.6s infinite ease-in-out; }
+    .jarvis-orb.speaking { border-color: #a855f7; box-shadow: 0 0 32px rgba(168, 85, 247, 0.85); animation: pulseFast 0.5s infinite ease-in-out; }
+
+    @keyframes pulseIdle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    @keyframes pulseFast { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+    .status-line { font-size: 0.8rem; color: var(--muted); }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      max-width: 84%;
+      padding: 10px 13px;
+      border-radius: 11px;
+      line-height: 1.48;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user { align-self: flex-end; background: rgba(37, 99, 235, 0.35); border: 1px solid rgba(59, 130, 246, 0.6); }
+    .msg.ai { align-self: flex-start; background: rgba(15, 23, 42, 0.92); border: 1px solid var(--border); }
+    .msg-meta { font-size: 0.68rem; color: var(--muted); margin-bottom: 3px; }
+
+    .input-bar {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      flex-wrap: wrap;
+    }
+    .input-bar input {
+      flex: 1;
+      min-width: 180px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .input-bar input:focus { border-color: var(--cyan); }
+
+    .card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card h3 { font-size: 0.8rem; color: var(--cyan); letter-spacing: 1px; }
+    .card input, .card textarea {
+      width: 100%;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: var(--text);
+      font-size: 0.78rem;
+    }
+
+    .cam-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video { display: none; }
+    canvas#visionCanvas { width: 100%; height: 100%; object-fit: cover; }
+    .motion-pill { font-size: 0.74rem; color: var(--emerald); background: rgba(16, 185, 129, 0.12); padding: 5px 7px; border-radius: 6px; }
+
+    .mem-item, .res-item {
+      font-size: 0.76rem;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.55);
+      border-left: 2px solid var(--cyan);
+    }
+  </style>
+</head>
+<body>
+  <!-- Left Sidebar: Sessions -->
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>VISION-AI</h1>
+      <span class="badge" id="engineBadge">BOOTING</span>
+    </div>
+    <button onclick="newChat()">+ New Chat Session</button>
+    <div style="font-size:0.72rem; color:var(--muted);">SAVED CHAT HISTORY</div>
+    <div class="session-list" id="sessionList"></div>
+  </aside>
+
+  <!-- Center: Core + Chat -->
+  <main class="center">
+    <div class="top-bar">
+      <div class="modes">
+        <button class="mode-btn active" data-mode="research" onclick="setMode('research')">Research</button>
+        <button class="mode-btn" data-mode="tutor" onclick="setMode('tutor')">Tutor</button>
+        <button class="mode-btn" data-mode="developer" onclick="setMode('developer')">Developer</button>
+        <button class="mode-btn" data-mode="companion" onclick="setMode('companion')">Companion</button>
+      </div>
+      <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+        <select id="voiceLang" style="background:#0f172a; color:#e2e8f0; border:1px solid var(--border); border-radius:6px; padding:5px; font-size:0.78rem;">
+          <option value="en-IN">Voice: English (India)</option>
+          <option value="hi-IN">Voice: Hindi (हिन्दी)</option>
+        </select>
+        <button id="wakeBtn" onclick="toggleWakeWord()">Mic: "Hey Vision" OFF</button>
+        <button id="ttsBtn" class="active" onclick="toggleTTS()">V.I.S.I.O.N Voice ON</button>
+      </div>
+    </div>
+
+    <div class="core-zone">
+      <div class="jarvis-orb" id="orb"></div>
+      <div class="status-line" id="statusLine">Camera OFF (permission required). Mic ready for "Hey Vision" in Hindi or English.</div>
+    </div>
+
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-bar">
+      <input id="promptInput" placeholder="Ask in Hindi, Hinglish, or English..." onkeydown="if(event.key==='Enter') sendMessage()" />
+      <button class="active" onclick="sendMessage()">Send</button>
+      <button onclick="runVisionNano()">Vision Nano</button>
+      <button onclick="readScreen()">Read Screen</button>
+      <button onclick="scrapeWeb()">Web Scrape</button>
+    </div>
+  </main>
+
+  <!-- Right Panel: Camera Tracker, Memory & Research -->
+  <aside class="right-panel">
+    <div class="card">
+      <h3>CAMERA TRACKER (PERMISSION GATED)</h3>
+      <div style="display:flex; gap:6px;">
+        <button id="camStartBtn" onclick="enableCamera()">Enable Camera</button>
+        <button id="camStopBtn" class="danger" onclick="disableCamera()">Turn OFF</button>
+      </div>
+      <div class="cam-wrap">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <canvas id="visionCanvas" width="320" height="240"></canvas>
+      </div>
+      <div class="motion-pill" id="motionStatus">Camera is OFF. Enable permission to track object start/stop/movement.</div>
+      <button onclick="analyzeCameraStructureAndMood()">Analyze Structure & Facial Mood</button>
+    </div>
+
+    <div class="card">
+      <h3>LIVE MEMORY HUD</h3>
+      <input id="memKey" placeholder="Memory key (e.g. goal)" />
+      <input id="memVal" placeholder="Memory value (e.g. NDA & Science)" />
+      <button onclick="addMemory()">Save Memory</button>
+      <div id="memoryList" style="display:flex; flex-direction:column; gap:5px; max-height:130px; overflow-y:auto;"></div>
+    </div>
+
+    <div class="card">
+      <h3>SCIENTIFIC RESEARCH VAULT</h3>
+      <input id="resTopic" placeholder="Topic (e.g. Mechanics)" />
+      <input id="resHypothesis" placeholder="Hypothesis (optional)" />
+      <textarea id="resNotes" rows="2" placeholder="Experiment notes, formulas, observations..."></textarea>
+      <button onclick="addResearch()">Save Research Entry</button>
+      <div id="researchList" style="display:flex; flex-direction:column; gap:5px; max-height:150px; overflow-y:auto;"></div>
+    </div>
+  </aside>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+    let currentSessionId = "session-" + Date.now();
+    let currentMode = "research";
+    let ttsEnabled = true;
+    let wakeEnabled = false;
+    let recognition = null;
+    let activeConversationUntil = 0;
+    const ACTIVE_WINDOW_MS = 45000; // 45s hands-free window after waking or replying
+
+    // Camera & Object Movement State
+    let camStream = null;
+    let trackTimer = null;
+    let prevGray = null;
+    let wasMoving = false;
+    let lastMoveDirection = "Stationary";
+    let lastEventText = "No motion detected yet.";
+
+    function setOrbState(state, text) {
+      const orb = document.getElementById("orb");
+      orb.className = "jarvis-orb " + (state || "");
+      if (text) document.getElementById("statusLine").textContent = text;
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+    }
+
+    function toggleTTS() {
+      ttsEnabled = !ttsEnabled;
+      const btn = document.getElementById("ttsBtn");
+      btn.textContent = ttsEnabled ? "V.I.S.I.O.N Voice ON" : "V.I.S.I.O.N Voice OFF";
+      btn.classList.toggle("active", ttsEnabled);
+    }
+
+   function speakText(text) {
+      if (!ttsEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+
+      const clean = text.replace(/[#*`$]/g, "").trim();
+      if (!clean) return;
+
+      const chunks = clean.match(/[^.!?।]+[.!?।]*|[^.!?।]+$/g) || [clean];
+      const lang = document.getElementById("voiceLang").value;
+
+      chunks.forEach((part, idx) => {
+        const piece = part.trim();
+        if (!piece) return;
+        const utter = new SpeechSynthesisUtterance(piece);
+        utter.lang = lang;
+        utter.rate = 1.02;
+        utter.pitch = 0.92;
+        if (idx === 0) {
+          utter.onstart = () => setOrbState("speaking", "V.I.S.I.O.N speaking...");
+        }
+        if (idx === chunks.length - 1) {
+          utter.onend = () => setOrbState("", "Ready.");
+          utter.onerror = () => setOrbState("", "Ready.");
+        }
+        window.speechSynthesis.speak(utter);
+      });
+    }
+   if (idx === chunks.length - 1) {
+          utter.onend = () => {
+            if (wakeEnabled && Date.now() < activeConversationUntil) {
+              activeConversationUntil = Date.now() + ACTIVE_WINDOW_MS;
+              setOrbState("listening", "Awake — ask your next question...");
+            } else {
+              setOrbState("", "Ready.");
+            }
+          };
+          utter.onerror = () => setOrbState("", "Ready.");
+        }
+    function toggleWakeWord() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert("Continuous SpeechRecognition works best in Chrome or Edge.");
+        return;
+      }
+      wakeEnabled = !wakeEnabled;
+      const btn = document.getElementById("wakeBtn");
+      btn.textContent = wakeEnabled ? 'Mic: "Hey Vision" ON' : 'Mic: "Hey Vision" OFF';
+      btn.classList.toggle("active", wakeEnabled);
+
+     if (wakeEnabled) {
+        recognition = new SpeechRec();
+        recognition.continuous = true;
+        recognition.interimResults = false;
+        recognition.lang = document.getElementById("voiceLang").value;
+        recognition.onresult = (event) => {
+          const transcript = event.results[event.results.length - 1][0].transcript.trim();
+          const lower = transcript.toLowerCase();
+          if (lower.includes("hey vision") || lower.includes("vision")) {
+            const cmd = transcript.replace(/hey vision|vision/ig, "").trim();
+            if (cmd.length > 1) {
+              document.getElementById("promptInput").value = cmd;
+              sendMessage();
+            } else {
+              setOrbState("listening", 'Heard "Hey Vision" — speak your command!');
+            }
+          }
+        };
+        recognition.onend = () => { if (wakeEnabled) recognition.start(); };
+        recognition.start();
+        setOrbState("listening", 'Listening for "Hey Vision"...');
+      } else if (recognition) {
+        recognition.stop();
+        setOrbState("", "Wake word mic paused.");
+      }
+
+    // --- Permission-Based Camera + Real-Time Object Start/Stop/Direction Tracking ---
+    async function enableCamera() {
+      if (camStream) return;
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+        const video = document.getElementById("camVideo");
+        video.srcObject = camStream;
+        await video.play();
+        prevGray = null;
+        trackTimer = setInterval(processMotionFrame, 180);
+        document.getElementById("motionStatus").textContent = "Camera ON: Tracking object start, stop & direction...";
+      } catch (err) {
+        document.getElementById("motionStatus").textContent = "Camera permission denied or unavailable.";
+      }
+    }
+
+    function disableCamera() {
+      if (trackTimer) clearInterval(trackTimer);
+      trackTimer = null;
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+      prevGray = null;
+      const canvas = document.getElementById("visionCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.getElementById("motionStatus").textContent = "Camera turned OFF.";
+    }
+
+    function processMotionFrame() {
+      if (!camStream) return;
+      const video = document.getElementById("camVideo");
+      const canvas = document.getElementById("visionCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.drawImage(video, 0, 0, w, h);
+      const frame = ctx.getImageData(0, 0, w, h);
+      const data = frame.data;
+
+      // Build grayscale array
+      const gray = new Uint8Array(w * h);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        gray[p] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+      }
+
+      if (prevGray) {
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+        let sumX = 0, sumY = 0, changedPixels = 0;
+
+        for (let y = 0; y < h; y += 2) {
+          for (let x = 0; x < w; x += 2) {
+            const idx = y * w + x;
+            if (Math.abs(gray[idx] - prevGray[idx]) > 28) {
+              changedPixels++;
+              sumX += x;
+              sumY += y;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        const movingNow = changedPixels > 45;
+        if (movingNow) {
+          const cx = sumX / changedPixels;
+          const cy = sumY / changedPixels;
+          const horiz = cx < w * 0.4 ? "LEFT" : cx > w * 0.6 ? "RIGHT" : "CENTER";
+          const vert = cy < h * 0.4 ? "UP" : cy > h * 0.6 ? "DOWN" : "MID";
+          lastMoveDirection = `${horiz}-${vert}`;
+
+          if (!wasMoving) {
+            lastEventText = `STARTED moving (${lastMoveDirection})`;
+          } else {
+            lastEventText = `MOVING towards ${lastMoveDirection}`;
+          }
+          wasMoving = true;
+
+          // Draw tracking box & centroid
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(minX, minY, Math.max(12, maxX - minX), Math.max(12, maxY - minY));
+          ctx.fillStyle = "#10b981";
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          if (wasMoving) {
+            lastEventText = `STOPPED at ${lastMoveDirection}`;
+            wasMoving = false;
+          }
+        }
+
+        document.getElementById("motionStatus").textContent = lastEventText;
+      }
+
+      prevGray = gray;
+    }
+
+    async function analyzeCameraStructureAndMood() {
+      if (!camStream) {
+        alert("Please click 'Enable Camera' first so Vision-AI has permission.");
+        return;
+      }
+      const canvas = document.getElementById("visionCanvas");
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      setOrbState("thinking", "Analyzing object structure & facial mood...");
+
+      try {
+        const res = await fetch(`${API_BASE}/api/camera/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: currentSessionId,
+            image_data_url: dataUrl,
+            motion_summary: lastEventText
+          })
+        });
+        const data = await res.json();
+        appendMessage("ai", data.reply, `CAMERA VISION • ${data.model}`);
+        speakText(data.reply);
+        loadSessions();
+      } catch (_) {
+        appendMessage("ai", "Could not analyze camera frame.", "CAMERA VISION");
+      }
+      setOrbState("", "Ready.");
+    }
+
+    // --- Shortcuts, Chat, Vision Nano, Screen & Web Scrape ---
+    function handleVoiceShortcuts(rawText) {
+      const lower = rawText.toLowerCase().trim();
+      if (lower.startsWith("open ") || lower.startsWith("launch ") || lower.endsWith(" kholo") || lower.endsWith(" open karo")) {
+        openApp(rawText);
+        return true;
+      }
+      if (lower.startsWith("vision nano") || lower.startsWith("generate image") || lower.startsWith("draw ")) {
+        const cleanPrompt = rawText.replace(/^(vision nano[,:\s]*|generate image of\s*|generate image\s*|draw\s*)/i, "").trim();
+        runVisionNano(cleanPrompt || rawText);
+        return true;
+      }
+      if (lower.includes("read my screen") || lower.includes("read screen") || lower.includes("screen padho")) {
+        readScreen(rawText);
+        return true;
+      }
+      if (lower.includes("analyze my face") || lower.includes("check my mood") || lower.includes("object structure")) {
+        analyzeCameraStructureAndMood();
+        return true;
+      }
+      return false;
+    }
+
+    async function openApp(appName) {
+      setOrbState("thinking", `Opening ${appName}...`);
+      try {
+        const res = await fetch(`${API_BASE}/api/app/open`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ app_name: appName })
+        });
+        const data = await res.json();
+        appendMessage("ai", data.message, "SYSTEM LAUNCHER");
+        speakText(data.message);
+      } catch (_) {
+        appendMessage("ai", "Could not reach app launcher.", "SYSTEM LAUNCHER");
+      }
+      setOrbState("", "Ready.");
+    }
+
+    async function runVisionNano(customPrompt = null) {
+      const input = document.getElementById("promptInput");
+      const prompt = (customPrompt || input.value).trim();
+      if (!prompt) {
+        alert("Type or speak a prompt for Vision Nano!");
+        return;
+      }
+      if (!customPrompt) input.value = "";
+      appendMessage("user", `Vision Nano: ${prompt}`, "YOU");
+      setOrbState("thinking", "Vision Nano generating image...");
+
+      try {
+        const res = await fetch(`${API_BASE}/api/vision-nano/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, aspect_ratio: "16:9" })
+        });
+        const data = await res.json();
+        if (data.ok && data.url) {
+          const box = document.getElementById("chatBox");
+          const div = document.createElement("div");
+          div.className = "msg ai";
+          div.innerHTML = `<div class="msg-meta">VISION NANO • ${data.model}</div><div>${data.caption}</div><img src="${API_BASE}${data.url}" style="margin-top:8px; max-width:100%; border-radius:8px; border:1px solid var(--border);" />`;
+          box.appendChild(div);
+          box.scrollTop = box.scrollHeight;
+          speakText(data.caption);
+        } else {
+          appendMessage("ai", data.detail || data.message || "Vision Nano failed.", "VISION NANO");
+        }
+      } catch (_) {
+        appendMessage("ai", "Error calling Vision Nano.", "VISION NANO");
+      }
+      setOrbState("", "Ready.");
+    }
+
+    async function readScreen(customQuestion = null) {
+      const q = customQuestion || document.getElementById("promptInput").value.trim() || "Read what is on my screen and answer anything shown.";
+      document.getElementById("promptInput").value = "";
+      appendMessage("user", q, "YOU");
+      setOrbState("thinking", "Reading screen...");
+
+      try {
+        const res = await fetch(`${API_BASE}/api/screen/read`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: currentSessionId, question: q })
+        });
+        const data = await res.json();
+        appendMessage("ai", data.reply, `SCREEN VISION • ${data.model}`);
+        speakText(data.reply);
+        loadSessions();
+      } catch (_) {
+        appendMessage("ai", "Could not read screen.", "SCREEN VISION");
+      }
+      setOrbState("", "Ready.");
+    }
+
+    async function scrapeWeb() {
+      const input = document.getElementById("promptInput");
+      const query = input.value.trim();
+      if (!query) {
+        alert("Enter a topic or URL to scrape!");
+        return;
+      }
+      input.value = "";
+      appendMessage("user", `Web Scrape: ${query}`, "YOU");
+      setOrbState("thinking", "Scraping web knowledge...");
+
+      try {
+        const res = await fetch(`${API_BASE}/api/web/scrape`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query_or_url: query })
+        });
+        const data = await res.json();
+        const text = `${data.title}\nSource: ${data.source}\n\n${data.summary}`;
+        appendMessage("ai", text, "WEB KNOWLEDGE SCRAPER");
+        speakText(data.summary);
+      } catch (_) {
+        appendMessage("ai", "Web scraper failed.", "WEB KNOWLEDGE SCRAPER");
+      }
+      setOrbState("", "Ready.");
+    }
+
+    function appendMessage(role, content, meta = "") {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = "msg " + (role === "user" ? "user" : "ai");
+      if (meta) {
+        const m = document.createElement("div");
+        m.className = "msg-meta";
+        m.textContent = meta;
+        div.appendChild(m);
+      }
+      const body = document.createElement("span");
+      body.textContent = content;
+      div.appendChild(body);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return body;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const text = input.value.trim();
+      if (!text) return;
+      if (handleVoiceShortcuts(text)) {
+        input.value = "";
+        return;
+      }
+      input.value = "";
+
+      appendMessage("user", text, "YOU");
+      const aiBody = appendMessage("ai", "", "VISION-AI (streaming...)");
+      setOrbState("thinking", "Vision-AI thinking...");
+
+      let fullReply = "";
+      let modelUsed = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/stream`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: currentSessionId,
+            message: text,
+            mode: currentMode
+          })
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop();
+
+          for (const part of parts) {
+            if (!part.startsWith("data: ")) continue;
+            const data = JSON.parse(part.slice(6));
+            if (data.type === "token") {
+              fullReply += data.text;
+              renderCleanText(aiBody, fullReply);
+              document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+            } else if (data.type === "done") {
+              modelUsed = data.model;
+            }
+          }
+        }
+
+        aiBody.parentElement.querySelector(".msg-meta").textContent = `VISION-AI • ${modelUsed}`;
+        setOrbState("", "Ready.");
+        speakText(fullReply);
+        loadSessions();
+      } catch (_) {
+        aiBody.textContent = "Could not reach backend on http://localhost:8000. Run `python server.py` first.";
+        setOrbState("", "Backend offline.");
+      }
+    }
+
+    async function loadSessions() {
+      try {
+        const res = await fetch(`${API_BASE}/api/sessions`);
+        const list = await res.json();
+        const el = document.getElementById("sessionList");
+        el.innerHTML = "";
+        list.forEach(s => {
+          const item = document.createElement("div");
+          item.className = "session-item" + (s.id === currentSessionId ? " active" : "");
+          item.textContent = s.title;
+          item.onclick = () => openSession(s.id);
+          el.appendChild(item);
+        });
+      } catch (_) {}
+    }
+
+    async function openSession(sid) {
+      currentSessionId = sid;
+      document.getElementById("chatBox").innerHTML = "";
+      const res = await fetch(`${API_BASE}/api/sessions/${sid}/messages`);
+      const msgs = await res.json();
+      msgs.forEach(m => appendMessage(m.role, m.content, m.role === "user" ? "YOU" : `VISION-AI • ${m.model_used || ""}`));
+      loadSessions();
+    }
+
+    function newChat() {
+      currentSessionId = "session-" + Date.now();
+      document.getElementById("chatBox").innerHTML = "";
+      loadSessions();
+    }
+
+    async function loadMemories() {
+      try {
+        const res = await fetch(`${API_BASE}/api/memories`);
+        const mems = await res.json();
+        const el = document.getElementById("memoryList");
+        el.innerHTML = "";
+        mems.forEach(m => {
+          const d = document.createElement("div");
+          d.className = "mem-item";
+          d.textContent = `${m.key_name}: ${m.value_text}`;
+          el.appendChild(d);
+        });
+      } catch (_) {}
+    }
+
+    async function addMemory() {
+      const k = document.getElementById("memKey").value.trim();
+      const v = document.getElementById("memVal").value.trim();
+      if (!k || !v) return;
+      await fetch(`${API_BASE}/api/memories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key_name: k, value_text: v, category: "user" })
+      });
+      document.getElementById("memKey").value = "";
+      document.getElementById("memVal").value = "";
+      loadMemories();
+    }
+
+    async function loadResearch() {
+      try {
+        const res = await fetch(`${API_BASE}/api/research`);
+        const entries = await res.json();
+        const el = document.getElementById("researchList");
+        el.innerHTML = "";
+        entries.forEach(r => {
+          const d = document.createElement("div");
+          d.className = "res-item";
+          d.innerHTML = `<strong>${r.topic}</strong> (${r.subtopic})<br/>${r.notes}`;
+          el.appendChild(d);
+        });
+      } catch (_) {}
+    }
+
+    async function addResearch() {
+      const topic = document.getElementById("resTopic").value.trim();
+      const hypothesis = document.getElementById("resHypothesis").value.trim();
+      const notes = document.getElementById("resNotes").value.trim();
+      if (!topic || !notes) return;
+      await fetch(`${API_BASE}/api/research`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, subtopic: "Lab Note", hypothesis, notes })
+      });
+      document.getElementById("resTopic").value = "";
+      document.getElementById("resHypothesis").value = "";
+      document.getElementById("resNotes").value = "";
+      loadResearch();
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${API_BASE}/api/health`);
+        const data = await res.json();
+        document.getElementById("engineBadge").textContent = `KEYS: ${data.keys_configured}`;
+      } catch (_) {
+        document.getElementById("engineBadge").textContent = "OFFLINE";
+      }
+    }
+
+    checkHealth();
+    loadSessions();
+    loadMemories();
+    loadResearch();
+  </script>
+</body>
+</html>
